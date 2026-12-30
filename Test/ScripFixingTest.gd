@@ -9,9 +9,6 @@ func remove_scene_instantiation_from_nodes() -> void:
 	var trees = get_children(true)
 	
 	for tree in trees:
-		
-		print("tree.scene_file_path: ",tree.scene_file_path)
-		
 		if tree.scene_file_path.is_empty():
 			return
 		

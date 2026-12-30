@@ -43,6 +43,7 @@ var enemies : Array[Node3D] = []
 
 func _ready() -> void:
 	randomize()
+	rng.randomize()
 	if player:
 		_last_player_position = player.global_position
 		
@@ -113,14 +114,6 @@ func _cant_spawn_decoy() -> bool:
 func _on_timer_timeout() -> void:
 	
 	if _cant_spawn_enemy():
-		print("não spawnado")
-		print("active: ", active)
-		print("enemy_spawned_count >= max_enemies: ", enemy_spawned_count >= max_enemies)
-		print("\tenemy_spawned_count: ", enemy_spawned_count )
-		print("\tmax_enemies: ", max_enemies )
-		print("_spawners.is_empty(): ", _spawners.is_empty() )
-		print("player: ", player )
-		print("enemy_scene: ", enemy_scene )
 		return
 		
 	var enemy_instance : Enemy = enemy_scene.instantiate()
@@ -149,6 +142,9 @@ func _on_filter_spawner_timer_timeout() -> void:
 func _on_decoy_timer_timeout() -> void:
 	
 	if _cant_spawn_decoy():
+		return
+
+	if rng.randf() > decoy_chance_to_spawn:
 		return
 		
 	var decoy_instance : Jester = decoy_scene.instantiate()

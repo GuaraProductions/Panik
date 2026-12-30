@@ -12,11 +12,10 @@ var multimesh_instance : MultiMeshInstance3D
 func _ready() -> void:
 		
 	if Engine.is_editor_hint():
-		if show_debug_prints: print("remove_scene_instantiation_from_nodes")
+		pass
 		#remove_scene_instantiation_from_nodes()
 	
 	if not Engine.is_editor_hint():
-		if show_debug_prints: print("calling _setup_multimesh")
 		_setup_multimesh()
 
 func _remove_multimesh() -> void:
@@ -40,7 +39,6 @@ func remove_scene_instantiation_from_nodes() -> void:
 	for tree in trees:
 		
 		if tree.scene_file_path.is_empty():
-			if show_debug_prints: print("tree.scene_file_path.is_empty()")
 			return
 		
 		var static_body = StaticBody3D.new()
@@ -77,15 +75,10 @@ func _remove_mesh_instances() -> void:
 				child.queue_free()
 
 func _setup_multimesh() -> void:
-		
-	if show_debug_prints: print("setting up multimesh...")
-		
 	if not multimesh_instance:
 		multimesh_instance = get_node_or_null(MULTIMESH_NODE_NAME)
 		
 	if not multimesh_instance:
-	
-		if show_debug_prints: print("# Create a MultiMeshInstance3D node")
 		# Create a MultiMeshInstance3D node
 		multimesh_instance = MultiMeshInstance3D.new()
 		

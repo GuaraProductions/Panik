@@ -85,6 +85,8 @@ _data = {
 }
 
 [node name="Jester" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 0
 script = ExtResource("1_up88h")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]

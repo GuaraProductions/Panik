@@ -10,6 +10,10 @@ extends Node3D
 @export_category("Resource")
 @export var night_environment = Environment
 @export var day_environment = Environment
+@export_category("Jester Teleport")
+@export_range(0.0, 1.0, 0.05) var jester_teleport_chance : float = 0.7
+@export var min_enemy_distance_for_teleport : float = 25.0
+
 @export_category("Debug")
 @export var debug_ending : bool = false
 @export var god_mode : bool = false
@@ -30,6 +34,8 @@ extends Node3D
 
 @onready var marker1: Marker3D = $MapOuterWalls/Marker3D
 @onready var marker2: Marker3D = $MapOuterWalls/Marker3D2
+@onready var tree_teleport_areas: Node3D = $TreeTeleportAreas
+@onready var terrain: Terrain3D = $NavigationRegion3D/Terrain3D
 
 var page_counter : int = 0
 var num_pages : int = 0
@@ -114,6 +120,76 @@ func _jumpscare_trigger() -> void:
 	
 	if not no_jumpscare:
 		$AnimationPlayer.play("Jumpscare")
+		if randf() <= jester_teleport_chance:
+			_teleport_player_after_jumpscare()
+
+func _teleport_player_after_jumpscare() -> void:
+	await get_tree().create_timer(1.95).timeout
+	var target := _find_safe_tree_teleport_position()
+	if target != Vector3.INF:
+		player.global_position = target
+		player.velocity = Vector3.ZERO
+		player.rotation.y = randf() * TAU
+
+func _find_safe_tree_teleport_position() -> Vector3:
+	if not tree_teleport_areas:
+		return Vector3.INF
+
+	var areas: Array[Area3D] = []
+	for child in tree_teleport_areas.get_children():
+		if child is Area3D:
+			areas.append(child)
+	if areas.is_empty():
+		return Vector3.INF
+
+	var threats: Array[Node] = []
+	threats.append_array(get_tree().get_nodes_in_group(Enemy.GROUP_NAME))
+	threats.append_array(get_tree().get_nodes_in_group(StaticEnemy.GROUP_NAME))
+
+	var space_state := get_world_3d().direct_space_state
+	var probe_shape := SphereShape3D.new()
+	probe_shape.radius = 0.8
+
+	for _attempt in range(40):
+		var area: Area3D = areas.pick_random()
+		var col: CollisionShape3D = area.get_node_or_null("CollisionShape3D")
+		if not col or not (col.shape is BoxShape3D):
+			continue
+
+		var half: Vector3 = (col.shape as BoxShape3D).size * 0.5
+		var local_pt := Vector3(
+			randf_range(-half.x, half.x),
+			0.0,
+			randf_range(-half.z, half.z)
+		)
+		var world_pt := col.global_transform * local_pt
+
+		var ground_y := 0.0
+		if terrain and terrain.data:
+			var h := terrain.data.get_height(world_pt)
+			if not is_nan(h):
+				ground_y = h
+		var candidate := Vector3(world_pt.x, ground_y + 1.2, world_pt.z)
+
+		var too_close := false
+		for threat in threats:
+			if threat is Node3D and threat.global_position.distance_to(candidate) < min_enemy_distance_for_teleport:
+				too_close = true
+				break
+		if too_close:
+			continue
+
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe_shape
+		query.transform = Transform3D(Basis.IDENTITY, candidate)
+		query.collision_mask = 1
+		query.exclude = [player.get_rid()]
+		if not space_state.intersect_shape(query, 1).is_empty():
+			continue
+
+		return candidate
+
+	return Vector3.INF
 
 func _fake_jumpscare_trigger() -> void:
 	$AnimationPlayer.play("FakeJumpscare")
@@ -124,7 +200,6 @@ func _on_enemy_spawn_handler_spawn_enemy(enemy: Node3D, spawn: Vector3) -> void:
 		enemy.trigger_jumpscare.connect(_jumpscare_trigger, CONNECT_ONE_SHOT)
 		enemy.trigger_fake.connect(_fake_jumpscare_trigger, CONNECT_ONE_SHOT)
 	
-	print("adicionado!!")
 	add_child(enemy)
 	
 	enemy.set_deferred("global_position", spawn)

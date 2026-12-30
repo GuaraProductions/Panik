@@ -33,7 +33,7 @@ func _ready() -> void:
 	enemy_setup.call_deferred()
 
 func collided_with_player() -> void:
-	if not curr_player.is_looking_at_entity(self):
+	if not curr_player.is_looking_at_entity(sprite):
 		trigger_jumpscare.emit()
 	else:
 		trigger_fake.emit()
@@ -70,15 +70,17 @@ func _physics_process(_delta: float) -> void:
 	move_with_pathfinding(running_speed)
 
 func move_with_pathfinding(speed: float = running_speed) -> void:
-	
-	if nav.is_navigation_finished():
-		return
-	
 	var cur_agent_position: Vector3 = global_position
 	var next_path_position: Vector3 = nav.get_next_path_position()
 
-	# Calculate the velocity towards the next position
+	if nav.is_navigation_finished() or (next_path_position - cur_agent_position).length() < 0.05:
+		if not curr_player:
+			return
+		next_path_position = curr_player.global_position
+
+	# Calculate the horizontal velocity towards the next position
 	var new_velocity: Vector3 = next_path_position - cur_agent_position
+	new_velocity.y = 0.0
 
 	if new_velocity.length() > 0.01: # Avoid unnecessary rotation when close to target
 		# Normalize and apply speed
@@ -86,13 +88,18 @@ func move_with_pathfinding(speed: float = running_speed) -> void:
 
 		# Rotate the character towards the direction of movement (only in the Y-axis)
 		target_direction = new_velocity.normalized()
+
+	if curr_player:
+		var target_y: float = curr_player.get_camera_origin().y - sprite.position.y
+		global_position.y = lerpf(global_position.y, target_y, 0.15)
 		
 	# Apply velocity
 	velocity = new_velocity
 	move_and_slide()
 
 func _on_update_pursuit_timer_timeout() -> void:
-	
+	if not curr_player:
+		return
 	can_target_player = get_parent().is_point_in_boundary(curr_player.global_position)
 	current_target = curr_player.global_position
 				
